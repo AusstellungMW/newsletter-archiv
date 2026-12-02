@@ -1,0 +1,52 @@
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Museum · OWA-Test</title>
+<style>body{font:15px/1.5 Arial,sans-serif;color:#203a32;background:#f3f6f3;margin:0;padding:22px;max-width:760px}h1{font:28px Georgia,serif}section{background:white;border:1px solid #d5dfd8;border-radius:12px;padding:18px;margin:16px 0}button{background:#285748;color:white;border:0;border-radius:7px;padding:12px 15px;margin:4px 5px 4px 0;cursor:pointer}button:disabled{opacity:.45;cursor:default}pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px}#status{border-left:4px solid #b98828;padding:12px;background:#fff8e6}small{color:#51665c}</style>
+<script src="https://appsforoffice.microsoft.com/lib/1/hosted/office.js"></script>
+</head><body><small>MUSEUM WOLFENBÜTTEL · TECHNISCHER TEST 1.0</small><h1>Newsletter in Ihrer OWA</h1>
+<p>Dieser Test prüft die verfügbaren Funktionen. Er versendet keine Nachrichten und fragt kein Passwort ab.</p>
+<p id="status" role="status">Verbindung zu Outlook wird geprüft …</p>
+<section><h2>1 · Funktionen prüfen</h2><button id="check" disabled>Erneut prüfen</button><button id="report">Prüfbericht speichern</button><pre id="diagnostics">Office.js wird geladen …</pre></section>
+<section><h2>2 · Einfügen ausprobieren</h2><p>Bitte eine neue, leere Testnachricht öffnen. Die Tests fügen Inhalt am Anfang hinzu; vorhandener Text wird nicht ersetzt.</p><button id="text" disabled>Nur Testtext einfügen</button><button id="image" disabled>Testtext + eingebettetes Bild</button><p><small>Bildtest nur bei bestätigter Mailbox-1.8-Unterstützung. Ein grauer Knopf bedeutet nicht, dass Ihre OWA generell keine Bilder senden kann: Der Zugang für Add-ins kann eingeschränkt sein.</small></p></section>
+<script>
+(function(){
+'use strict';
+var ready=false,busy=false,doneText=false,doneImage=false,report='Office noch nicht initialisiert.';
+var $=function(id){return document.getElementById(id);};
+function status(s){$('status').textContent=s;}
+function supported(v){try{return Office.context.requirements.isSetSupported('Mailbox',v);}catch(e){return false;}}
+function item(){return ready&&Office.context.mailbox?Office.context.mailbox.item:null;}
+function capabilities(){var i=item();return {text:!!(i&&i.body&&typeof i.body.prependAsync==='function'&&supported('1.1')),image:!!(i&&i.body&&typeof i.body.prependAsync==='function'&&typeof i.addFileAttachmentFromBase64Async==='function'&&typeof i.removeAttachmentAsync==='function'&&supported('1.8'))};}
+function buttons(){var c=capabilities();$('text').disabled=busy||doneText||!c.text;$('image').disabled=busy||doneImage||!c.image;$('check').disabled=busy||!ready;}
+function inspect(){
+ var i=item(),c=capabilities(),lines=['Museum OWA-Test 1.0','Zeit: '+new Date().toISOString()];
+ if(!ready){lines.push('Outlook-Verbindung: nicht initialisiert');}else{
+ var d=Office.context.mailbox.diagnostics||{};
+ lines.push('Host: '+(d.hostName||'unbekannt'),'Host-Version: '+(d.hostVersion||'unbekannt'));
+ ['1.1','1.2','1.3','1.5','1.6','1.8'].forEach(function(v){lines.push('Mailbox '+v+': '+(supported(v)?'ja':'nein'));});
+ lines.push('Text einfügen: '+(c.text?'verfügbar':'nicht verfügbar'),'Bild als Inline-Anlage: '+(c.image?'Test verfügbar':'Voraussetzungen fehlen'));
+ }
+ report=lines.join('\n');$('diagnostics').textContent=report;buttons();
+ if(ready)status(c.image?'Bildtest ist verfügbar. Bitte nur eine Testnachricht verwenden.':c.text?'Texttest verfügbar. Der direkte Bildtest wird von dieser Umgebung nicht unterstützt. Bitte den Prüfbericht speichern.':'Bitte dieses Add-in aus einer neu erstellten E-Mail öffnen.');
+}
+function failed(r){return r.status!==Office.AsyncResultStatus.Succeeded;}
+function error(r){return r&&r.error?(r.error.code+': '+r.error.message):'Unbekannter Fehler';}
+function log(s){report+='\n'+s;$('diagnostics').textContent=report;}
+$('check').onclick=inspect;
+$('text').onclick=function(){
+ if(busy||doneText||!capabilities().text)return;busy=true;buttons();
+ try{item().body.prependAsync('<p style="font-family:Georgia,serif;color:#285748"><strong>Museum Newsletter · Texttest</strong><br>Dieser Text wurde durch das Add-in eingefügt.</p>',{coercionType:Office.CoercionType.Html},function(r){busy=false;if(failed(r)){status('Texttest fehlgeschlagen: '+error(r));log('Texttest: '+error(r));}else{doneText=true;status('Testtext eingefügt. Es wurde nichts versendet.');log('Texttest: erfolgreich');}buttons();});}catch(e){busy=false;status(e.message);buttons();}
+};
+$('image').onclick=function(){
+ if(busy||doneImage||!capabilities().image)return;busy=true;buttons();status('Testbild wird als interne Anlage hinzugefügt …');
+ var i=item(),name='museum-test-'+Date.now()+'.png';
+ function abortAfterAttachment(id,message){i.removeAttachmentAsync(id,function(r){busy=false;log(message);status(message+(failed(r)?' Die Testanlage konnte nicht entfernt werden; bitte diesen Testentwurf verwerfen.':' Die hinzugefügte Testanlage wurde entfernt.'));buttons();});}
+ try{i.addFileAttachmentFromBase64Async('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',name,{isInline:true},function(r){
+ if(failed(r)){busy=false;log('Bildanlage: '+error(r));status('Bild konnte nicht eingebettet werden: '+error(r));buttons();return;}
+ var html='<div style="font-family:Georgia,serif;color:#285748"><h2>Museum · Bildtest</h2><p>Das folgende Bild ist Bestandteil dieser E-Mail.</p><img src="cid:'+name+'" width="320" height="120" alt="Museum: eingebettetes Testbild" style="display:block;width:320px;max-width:100%;height:auto"><p>Bitte die Testmail an sich selbst senden und das empfangene Bild prüfen.</p></div>';
+ try{i.body.prependAsync(html,{coercionType:Office.CoercionType.Html},function(bodyResult){if(failed(bodyResult)){abortAfterAttachment(r.value,'Bildeinfügung fehlgeschlagen: '+error(bodyResult));return;}busy=false;doneImage=true;log('Inline-Anlage und HTML eingefügt; Empfang noch nicht geprüft.');status('Text und Bild eingefügt. Bitte selbst eine Testmail senden; Anzeige beim Empfänger noch nicht geprüft.');buttons();});}catch(e){abortAfterAttachment(r.value,e.message);}
+ });}catch(e){busy=false;status(e.message);buttons();}
+};
+$('report').onclick=function(){var blob=new Blob([report],{type:'text/plain;charset=utf-8'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='Museum_OWA_Pruefbericht.txt';document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(url);},10000);};
+if(window.Office){Office.initialize=function(){ready=true;inspect();};}else{status('Office.js konnte nicht geladen werden. Die Microsoft-Adresse muss im Firmennetz erreichbar sein.');}
+setTimeout(function(){if(!ready){inspect();status('Keine Verbindung zu Outlook. Diese Seite muss als installiertes Add-in in einer neuen Nachricht geöffnet werden. Falls sie dort schon geöffnet ist, könnte Office.js blockiert sein.');}},12000);
+})();
+</script></body></html>
