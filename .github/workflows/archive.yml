@@ -9,7 +9,7 @@ name: Newsletter archive — keep 12
 on:
   push:
     branches: [main]
-    paths: ['ausgaben/**', '.github/workflows/archive.yml']
+    paths: ['ausgaben/**', 'owa-test/**', '.github/workflows/archive.yml']
   workflow_dispatch:
 
 permissions:
@@ -126,6 +126,11 @@ jobs:
                       assert before == sorted(p.name for p in root.iterdir())
           print('Retention tests passed: 0, 12, 13, 15 issues; drafts; incomplete uploads.')
           build(Path('ausgaben'), Path('_site'))
+      - name: Include OWA test page
+        shell: bash
+        run: |
+          mkdir -p _site/owa-test
+          cp owa-test/index.html _site/owa-test/index.html
       - name: Save removal of expired issues
         shell: bash
         run: |
